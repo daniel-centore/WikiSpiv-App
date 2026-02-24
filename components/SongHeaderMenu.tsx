@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Linking, StyleProp, TextStyle, ViewStyle } from 'react-native';
+import { Alert, Linking, StyleProp, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useSelector } from 'react-redux';
 import Song from '../interfaces/Song';
 import { ChordModeSetting, DarkModeSetting, PhoneticModeSetting } from '../store/SettingEnums';
@@ -16,7 +16,8 @@ import {
 } from '../store/store';
 import { backgroundColorMenu, textColorPrimary, useDark } from '../utils/color';
 import { useLatestSong } from '../utils/wikispivUtils';
-import { Divider, IconButton, Menu } from 'react-native-paper';
+import Popover from 'react-native-popover-view';
+import { IconButton, Text, Divider, Menu } from 'react-native-paper';
 
 export default function SongHeaderMenu (props: { song: Song }) {
     const [visible, setVisible] = React.useState(false);
@@ -38,110 +39,124 @@ export default function SongHeaderMenu (props: { song: Song }) {
     const isColumnsChecked = song.local.columns > 1;
 
     return (
-        <Menu
-            visible={visible}
-            onDismiss={() => setVisible(false)}
-            style={{
-                backgroundColor: backgroundColorMenu(dark),
+        <Popover
+            isVisible={visible}
+            onRequestClose={() => {
+                setVisible(false);
             }}
-            anchor={
+            from={
                 <IconButton
                     icon='dots-vertical'
                     iconColor={textColorPrimary(dark)}
                     size={20}
-                    onPress={() => setVisible(true)}
+                    onPress={() => {
+                        setVisible(true);
+                    }}
                 />
             }
+            popoverStyle={{
+                backgroundColor: backgroundColorMenu(dark),
+            }}
         >
-            <Menu.Item
-                title={(isColumnsChecked ? '✓ ' : '') + 'Columns / Стовпці'}
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    store.dispatch({
-                        type: updateColumns.toString(),
-                        payload: {
-                            song: song,
-                            columns: isColumnsChecked ? 1 : 2,
-                        },
-                    });
+            <View
+                style={{
+                    backgroundColor: backgroundColorMenu(dark),
                 }}
-            />
-            <Menu.Item
-                title={(phoneticModeSetting !== PhoneticModeSetting.OFF ? '✓ ' : '') + 'Phonetic / Фонетично'}
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    const newValue =
-                        phoneticModeSetting === PhoneticModeSetting.OFF
-                            ? PhoneticModeSetting.STANDARD
-                            : PhoneticModeSetting.OFF;
-                    store.dispatch({ type: updatePhoneticMode.toString(), payload: newValue });
-                }}
-            />
-            <Menu.Item
-                title={(isChordChecked ? '✓ ' : '') + 'Chords / Акорду'}
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    const newValue = !isChordChecked ? ChordModeSetting.BASIC_CHORDS : ChordModeSetting.NO_CHORDS;
-                    store.dispatch({ type: updateChordMode.toString(), payload: newValue });
-                    if (newValue === ChordModeSetting.NO_CHORDS) {
-                        store.dispatch({ type: updateShowTransposition.toString(), payload: false });
-                    }
-                }}
-            />
-            <Menu.Item
-                title={(transposition ? '✓ ' : '') + 'Transpose / Транспозиція'}
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    store.dispatch({ type: updateShowTransposition.toString(), payload: !transposition });
-                    if (!isChordChecked) {
-                        store.dispatch({ type: updateChordMode.toString(), payload: ChordModeSetting.BASIC_CHORDS });
-                    }
-                }}
-            />
-            <Menu.Item
-                title={(dark ? '✓ ' : '') + 'Dark / Темний'}
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    store.dispatch({
-                        type: updateDarkMode.toString(),
-                        payload: dark ? DarkModeSetting.LIGHT : DarkModeSetting.DARK,
-                    });
-                }}
-            />
-            <Divider bold />
-            <Menu.Item
-                title='Open in Browser / Відкрити в браузері'
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    setVisible(false);
-                    Linking.canOpenURL(url).then(supported => {
-                        if (supported) {
-                            Linking.openURL(url);
-                        } else {
-                            Alert.alert('Oops :(', "Couldn't open in the browser for some reason ¯\\_(ツ)_/¯", [
-                                {
-                                    text: 'OK',
-                                },
-                            ]);
+            >
+                {/* <Text>This is the contents of the popover</Text> */}
+                <Menu.Item
+                    title={(isColumnsChecked ? '✓ ' : '') + 'Columns / Стовпці'}
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        store.dispatch({
+                            type: updateColumns.toString(),
+                            payload: {
+                                song: song,
+                                columns: isColumnsChecked ? 1 : 2,
+                            },
+                        });
+                    }}
+                />
+                <Menu.Item
+                    title={(phoneticModeSetting !== PhoneticModeSetting.OFF ? '✓ ' : '') + 'Phonetic / Фонетично'}
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        const newValue =
+                            phoneticModeSetting === PhoneticModeSetting.OFF
+                                ? PhoneticModeSetting.STANDARD
+                                : PhoneticModeSetting.OFF;
+                        store.dispatch({ type: updatePhoneticMode.toString(), payload: newValue });
+                    }}
+                />
+                <Menu.Item
+                    title={(isChordChecked ? '✓ ' : '') + 'Chords / Акорду'}
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        const newValue = !isChordChecked ? ChordModeSetting.BASIC_CHORDS : ChordModeSetting.NO_CHORDS;
+                        store.dispatch({ type: updateChordMode.toString(), payload: newValue });
+                        if (newValue === ChordModeSetting.NO_CHORDS) {
+                            store.dispatch({ type: updateShowTransposition.toString(), payload: false });
                         }
-                    });
-                }}
-            />
-            <Menu.Item
-                title='Reload / Перезавантажити'
-                style={styleParams}
-                titleStyle={textParams}
-                onPress={() => {
-                    setVisible(false);
-                    store.dispatch({ type: HIGH_PRI_FETCH, payload: song });
-                }}
-            />
-        </Menu>
+                    }}
+                />
+                <Menu.Item
+                    title={(transposition ? '✓ ' : '') + 'Transpose / Транспозиція'}
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        store.dispatch({ type: updateShowTransposition.toString(), payload: !transposition });
+                        if (!isChordChecked) {
+                            store.dispatch({
+                                type: updateChordMode.toString(),
+                                payload: ChordModeSetting.BASIC_CHORDS,
+                            });
+                        }
+                    }}
+                />
+                <Menu.Item
+                    title={(dark ? '✓ ' : '') + 'Dark / Темний'}
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        store.dispatch({
+                            type: updateDarkMode.toString(),
+                            payload: dark ? DarkModeSetting.LIGHT : DarkModeSetting.DARK,
+                        });
+                    }}
+                />
+                <Divider bold />
+                <Menu.Item
+                    title='Open in Browser / Відкрити в браузері'
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        setVisible(false);
+                        Linking.canOpenURL(url).then(supported => {
+                            if (supported) {
+                                Linking.openURL(url);
+                            } else {
+                                Alert.alert('Oops :(', "Couldn't open in the browser for some reason ¯\\_(ツ)_/¯", [
+                                    {
+                                        text: 'OK',
+                                    },
+                                ]);
+                            }
+                        });
+                    }}
+                />
+                <Menu.Item
+                    title='Reload / Перезавантажити'
+                    style={styleParams}
+                    titleStyle={textParams}
+                    onPress={() => {
+                        setVisible(false);
+                        store.dispatch({ type: HIGH_PRI_FETCH, payload: song });
+                    }}
+                />
+            </View>
+        </Popover>
     );
 }
