@@ -13,6 +13,11 @@
     "production": {}
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appleId": "daniel.centore@gmail.com",
+        "ascAppId": "1598708309"
+      }
+    }
   }
 }
