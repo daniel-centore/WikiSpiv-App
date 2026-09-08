@@ -9,5 +9,9 @@ npm-debug.*
 *.orig.*
 web-build/
 
+# Using CNG
+ios/
+android/
+
 # macOS
 .DS_Store

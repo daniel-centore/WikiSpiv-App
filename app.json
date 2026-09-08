@@ -2,7 +2,7 @@
   "expo": {
     "name": "WikiSpiv",
     "slug": "wikispiv",
-    "version": "2.0.9",
+    "version": "2.0.10",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wikispiv",
@@ -26,22 +26,26 @@
         "foregroundImage": "./assets/images/android_adaptive_icon.png"
       },
       "icon": "./assets/images/android_legacy_icon.png",
-      "versionCode": 20
+      "versionCode": 21
     },
     "plugins": [
       "expo-font",
       "expo-asset",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/android_adaptive_icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "8271c6a8-942f-49f6-9fcd-0c5c1c668a27"
       }
-    },
-    "splash": {
-      "image": "./assets/images/android_adaptive_icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#000000"
     }
   }
 }
