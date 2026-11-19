@@ -315,15 +315,21 @@ export default class ScrollBar<ItemT> extends React.Component<IProps<ItemT>> {
         }
         // if (props.headerTrackingStyle === HeaderTrackingStyle.TOP || props.headerTrackingStyle === undefined)
 
-        const headerData = Array(...props.parsedData)
-            .reverse()
-            .find(
-                item =>
-                    item.isHeader &&
-                    item.headerText !== undefined &&
-                    item.headerText !== null &&
-                    item.offset <= comparison,
-            );
+        // Search backwards without copying the list (this runs on every scroll event,
+        // and spreading thousands of items as call arguments is slow and can overflow the stack)
+        let headerData: FLQSListItemProcessed<ItemT> | undefined = undefined;
+        for (let i = props.parsedData.length - 1; i >= 0; --i) {
+            const item = props.parsedData[i];
+            if (
+                item.isHeader &&
+                item.headerText !== undefined &&
+                item.headerText !== null &&
+                item.offset <= comparison
+            ) {
+                headerData = item;
+                break;
+            }
+        }
 
         // || 0 needed to ignore the NaN we get at start
         const scrollBarTop = Math.max(scrollPercent * ((state.scrollBarLayout?.height ?? 0) - scrollBarHeight), 0) || 0;

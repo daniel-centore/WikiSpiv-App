@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Keyboard, View, TextInput as ReactNativeTextInput, Platform } from 'react-native';
 import { useSelector } from 'react-redux';
 import FlatListQuickScroll, { FLQSListItemProcessed } from '../components/FlatListQuickScroll/FlatListQuickScroll';
@@ -26,14 +26,17 @@ export default function SearchScreen () {
     const searchText = useSelector((state: RootState) => state.transient.searchText);
     const phonetic = useSelector((state: RootState) => state.phoneticMode);
 
-    const sortedEntries = getSortedSongsAndRedirects(songs, phonetic);
+    // Memoized because this screen stays mounted under the song view and re-renders
+    // on every background song update; recomputing for thousands of songs is expensive
+    const sortedEntries = useMemo(() => getSortedSongsAndRedirects(songs, phonetic), [songs, phonetic]);
+    const headeredSongs = useMemo(
+        () => getHeaderedSongs(getFilteredSongs(sortedEntries, searchText)),
+        [sortedEntries, searchText],
+    );
 
     if (sortedEntries.length === 0) {
         return <Loading includeLogo={true} />;
     }
-
-    const filteredSortedEntries = getFilteredSongs(sortedEntries, searchText);
-    const headeredSongs = getHeaderedSongs(filteredSortedEntries);
 
     const body =
         headeredSongs.length === 0 ? (

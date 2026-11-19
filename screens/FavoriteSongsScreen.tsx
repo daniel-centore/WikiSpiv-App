@@ -1,6 +1,6 @@
 import { RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { CategoriesStackParamList } from './CategoriesNavigation';
 import FlatListQuickScroll, { FLQSListItem } from '../components/FlatListQuickScroll/FlatListQuickScroll';
 import { _renderListItem } from './SearchScreen';
@@ -23,11 +23,12 @@ export default function FavoriteSongsScreen (props: { navigation: StackNavigatio
     const songs = useSelector((state: RootState) => state.songs);
     const phonetic = useSelector((state: RootState) => state.phoneticMode);
 
-    const scrollContext = new ScrollContextHelper('favorites_scroll');
+    const scrollContext = useMemo(() => new ScrollContextHelper('favorites_scroll'), []);
 
-    const filteredEntries = songs.filter(song => song.local.favorite);
-    const sortedEntries = getSortedSongsAndRedirects(filteredEntries, phonetic);
-    const headeredSongs = getHeaderedSongs(sortedEntries);
+    const headeredSongs = useMemo(() => {
+        const filteredEntries = songs.filter(song => song.local.favorite);
+        return getHeaderedSongs(getSortedSongsAndRedirects(filteredEntries, phonetic));
+    }, [songs, phonetic]);
 
     return (
         <View style={{ flex: 1 }}>

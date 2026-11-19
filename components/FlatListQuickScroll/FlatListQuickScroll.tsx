@@ -50,6 +50,7 @@ interface IState<ItemT> {
     dataProvider: BaseDataProvider,
     layoutProvider: LayoutProvider,
     parsedData: FLQSListItemProcessed<ItemT>[],
+    sourceData: ReadonlyArray<FLQSListItem<ItemT>>,
 }
 
 type MyState = {
@@ -67,17 +68,16 @@ export default class FlatListQuickScroll<ItemT>
     myState: MyState;
 
     static getParsedData<ItemT>(data: ReadonlyArray<FLQSListItem<ItemT>>) {
-        return data.map((item, index) => {
-            const offset = data.reduce((prev, cur, idx) => {
-                if (idx < index) {
-                    return prev + cur.height;
-                }
-                return prev;
-            }, 0);
-            return {
+        // Running sum of heights (this used to be O(n^2), which got very expensive
+        // with thousands of songs since it runs on every render)
+        let offset = 0;
+        return data.map(item => {
+            const processed = {
                 ...item,
                 offset: offset
             } as FLQSListItemProcessed<ItemT>;
+            offset += item.height;
+            return processed;
         });
     }
 
@@ -117,6 +117,7 @@ export default class FlatListQuickScroll<ItemT>
                 }
             ),
             parsedData: newParsedData,
+            sourceData: data,
         };
     }
 
@@ -142,13 +143,18 @@ export default class FlatListQuickScroll<ItemT>
         }
     }
 
-    static getDerivedStateFromProps<ItemT>(props: FlatListQuickScrollProps<ItemT>, state: IState<ItemT>): IState<ItemT> {
-        const width = props.width ?? Dimensions.get("window").width;
+    static getDerivedStateFromProps<ItemT>(props: FlatListQuickScrollProps<ItemT>, state: IState<ItemT>): IState<ItemT> | null {
+        // getDerivedStateFromProps also runs on every forceUpdate() (layout, content size),
+        // so skip the recomputation when the data hasn't changed
+        if (state.sourceData === props.data) {
+            return null;
+        }
         const parsedData = FlatListQuickScroll.getParsedData(props.data);
         return {
             ...state,
             dataProvider: state.dataProvider.cloneWithRows(parsedData),  // We need to clone this for perf reasons
             parsedData: parsedData,
+            sourceData: props.data,
         }
     }
 

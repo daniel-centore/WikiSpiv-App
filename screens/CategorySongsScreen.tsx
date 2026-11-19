@@ -1,6 +1,6 @@
 import { RouteProp } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { CategoriesStackParamList } from "./CategoriesNavigation";
 import FlatListQuickScroll, { FLQSListItem } from "../components/FlatListQuickScroll/FlatListQuickScroll";
 import { _renderListItem } from "./SearchScreen";
@@ -21,13 +21,17 @@ export default function CategorySongsScreen(props: {
     const phonetic = useSelector((state: RootState) => state.phoneticMode);
 
     const category = props.route.params.category;
-    const categoryScrollContext = new ScrollContextHelper(category + '_category_scroll');
-
-    const filteredEntries = songs.filter(
-        song => song.populated?.categories.includes('Category:' + category) ?? false
+    const categoryScrollContext = useMemo(
+        () => new ScrollContextHelper(category + '_category_scroll'),
+        [category],
     );
-    const sortedEntries = getSortedSongsAndRedirects(filteredEntries, phonetic);
-    const headeredSongs = getHeaderedSongs(sortedEntries);
+
+    const headeredSongs = useMemo(() => {
+        const filteredEntries = songs.filter(
+            song => song.populated?.categories.includes('Category:' + category) ?? false
+        );
+        return getHeaderedSongs(getSortedSongsAndRedirects(filteredEntries, phonetic));
+    }, [songs, phonetic, category]);
 
     return <View style={{ flex: 1 }}>
         <FlatListQuickScroll

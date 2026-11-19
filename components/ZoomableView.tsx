@@ -82,22 +82,33 @@ export default class ZoomableView extends Component<IProps> {
             onPanResponderTerminationRequest: evt => true,
             onShouldBlockNativeResponder: evt => false,
         });
-        this.unsubscribe = store.subscribe(() => {
-            const scale = store.getState().zoomScale;
-            if (scale !== this.myState.scale) {
-                this.myState = {
-                    ...this.myState,
-                    scale,
-                }
-                this.forceUpdate();
-            }
-        });
+    }
+
+    mounted = false;
+
+    // Only re-render while mounted, and only if something actually changed
+    _setMyState(update: Partial<IState>) {
+        const next = { ...this.myState, ...update };
+        const changed = (Object.keys(update) as (keyof IState)[])
+            .some(key => next[key] !== this.myState[key]);
+        this.myState = next;
+        if (changed && this.mounted) {
+            this.forceUpdate();
+        }
     }
 
     componentDidMount() {
+        this.mounted = true;
+        // Subscribe here rather than in the constructor so we never leak a
+        // subscription from a render that React discards before mounting
+        this.unsubscribe = store.subscribe(() => {
+            this._setMyState({ scale: store.getState().zoomScale });
+        });
+        this._setMyState({ scale: store.getState().zoomScale });
     }
 
     componentWillUnmount() {
+        this.mounted = false;
         if (this.unsubscribe) {
             this.unsubscribe();
             this.unsubscribe = null;
@@ -159,11 +170,7 @@ export default class ZoomableView extends Component<IProps> {
             let distance = Math.sqrt(dx * dx + dy * dy);
             let scale = (distance / this.startDistance) * (this.lastScale.current ?? 1);
             if (scale < this.props.maxScale && scale > this.props.minScale) {
-                this.myState = {
-                    ...this.myState,
-                    scale,
-                }
-                this.forceUpdate();
+                this._setMyState({ scale });
             }
             e.preventDefault();
             e.stopPropagation();
@@ -200,22 +207,18 @@ export default class ZoomableView extends Component<IProps> {
             forceChildrenLayout++;
         }
 
-        this.myState = {
-            ...this.myState,
+        this._setMyState({
             childrenWidth: width,
             childrenHeight: height,
             forceChildrenLayout,
-        }
-        this.forceUpdate();
+        });
     }
 
     _wrapperOnLayout = (event: LayoutChangeEvent) => {
-        this.myState = {
-            ...this.myState,
+        this._setMyState({
             fullWidth: event.nativeEvent.layout.width,
             fullHeight: event.nativeEvent.layout.height,
-        }
-        this.forceUpdate();
+        });
     }
 
     render() {

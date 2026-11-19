@@ -515,6 +515,9 @@ const persistConfig: PersistConfig<any> = {
     storage: AsyncStorage,
     stateReconciler: autoMergeLevel2,
     blacklist: ['transient'],
+    // Coalesce writes. Every song update re-serializes the entire song list (including
+    // all wikitext) to AsyncStorage, which is very expensive during background refreshes.
+    throttle: 1000,
     migrate: (state: any) => {
         return new Promise(function (resolve, reject) {
             if (!state || state.version !== DATA_MAJOR_VERSION) {

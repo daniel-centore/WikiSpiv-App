@@ -49,15 +49,12 @@ class SongModalImpl extends React.Component<IPropsWithDark, IState> {
         this.state = {
             song: latestSong,
         };
+    }
 
-        this.unsubscribe = store.subscribe(() => {
-            const latestSong = getLatestSong(this.state.song) || this.state.song;
-            if (latestSong !== this.state.song) {
-                this.setState({
-                    ...this.state,
-                    song: latestSong,
-                })
-            }
+    _onStoreChange = () => {
+        this.setState(prev => {
+            const latestSong = getLatestSong(prev.song) || prev.song;
+            return latestSong === prev.song ? null : { song: latestSong };
         });
     }
 
@@ -110,6 +107,11 @@ class SongModalImpl extends React.Component<IPropsWithDark, IState> {
 
     componentDidMount() {
         this.appearanceRemove = Appearance.addChangeListener(this._onThemeChange);
+        // Subscribe here rather than in the constructor so a render that React discards
+        // never leaves behind a subscription calling setState on an unmounted component
+        this.unsubscribe = store.subscribe(this._onStoreChange);
+        // Catch any update that landed between construction and mount
+        this._onStoreChange();
     }
 
     componentWillUnmount() {
