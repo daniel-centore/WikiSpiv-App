@@ -9,7 +9,9 @@ import {
     LayoutChangeEvent,
     NativeScrollEvent,
     NativeSyntheticEvent,
-    OpaqueColorValue
+    OpaqueColorValue,
+    ScrollViewInstance,
+    ViewInstance,
 } from 'react-native';
 import { store, updateZoom } from "../store/store";
 import { Unsubscribe } from 'redux';
@@ -161,14 +163,14 @@ export default class ZoomableView extends Component<IProps> {
     pinching = false;
 
     // Scroll views (outer = vertical, inner = horizontal) and their current offsets
-    outerScrollRef = React.createRef<ScrollView>();
-    innerScrollRef = React.createRef<ScrollView>();
+    outerScrollRef = React.createRef<ScrollViewInstance>();
+    innerScrollRef = React.createRef<ScrollViewInstance>();
     scrollX = 0;
     scrollY = 0;
 
     // Position of this view in the window, so touch pageX/pageY can be converted
     // into coordinates relative to the visible area
-    wrapperRef = React.createRef<View>();
+    wrapperRef = React.createRef<ViewInstance>();
     wrapperX = 0;
     wrapperY = 0;
 

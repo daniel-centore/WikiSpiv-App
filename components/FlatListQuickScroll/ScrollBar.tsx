@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Animated, PanResponder, View, Text, PanResponderGestureState, LayoutRectangle } from 'react-native';
+import { Animated, PanResponder, View, Text, PanResponderGestureState, LayoutRectangle, ViewInstance } from 'react-native';
 import { RecyclerListView } from 'recyclerlistview';
 import { shallowCompare } from '../../utils/simpleUtils';
 import { FLQSListItemProcessed } from './FlatListQuickScroll';
@@ -47,7 +47,7 @@ export default class ScrollBar<ItemT> extends React.Component<IProps<ItemT>> {
     // quickly from the PanResponder. In theory the other state variables are probably
     // impacted too and should perhaps be moved out of the state too (TODO)
     myState: IState;
-    scrollBarRef = React.createRef<View>();
+    scrollBarRef = React.createRef<ViewInstance>();
 
     constructor (props: IProps<ItemT>) {
         super(props);

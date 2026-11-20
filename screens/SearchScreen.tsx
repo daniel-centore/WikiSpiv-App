@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Keyboard, View, TextInput as ReactNativeTextInput, Platform } from 'react-native';
+import { Keyboard, View, Platform, TextInputInstance } from 'react-native';
 import { useSelector } from 'react-redux';
 import FlatListQuickScroll, { FLQSListItemProcessed } from '../components/FlatListQuickScroll/FlatListQuickScroll';
 import ListItem from '../components/ListItem';
@@ -69,7 +69,7 @@ export default function SearchScreen () {
 
 function SearchBar (props: { listRef: React.RefObject<FlatListQuickScroll<any> | null> }) {
     const [text, setText] = React.useState<string>('');
-    const ref = useRef<ReactNativeTextInput>(null);
+    const ref = useRef<TextInputInstance>(null);
 
     useEffect(() => {
         // Blur input when keyboard closes (e.g. after tapping back arrow)

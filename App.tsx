@@ -14,7 +14,6 @@ import SearchScreen from './screens/SearchScreen';
 import {
     backgroundColorAppBar,
     backgroundColorPrimary,
-    backgroundColorStatusBar,
     useDark,
     textColorPrimary,
 } from './utils/color';
@@ -122,7 +121,6 @@ function PlaceholderScreen () {
 
 function Content () {
     const dark = useDark();
-    const bg = backgroundColorStatusBar(dark);
     const insets = useSafeAreaInsets();
 
     return (
@@ -134,7 +132,7 @@ function Content () {
                 }}
             >
                 <MaybeWrapKeyboardAvoiding>
-                    <StatusBar backgroundColor={bg} barStyle='light-content' />
+                    <StatusBar barStyle='light-content' />
                     {/* This view is used to block off the navigation areas */}
                     <View
                         style={{
@@ -168,7 +166,6 @@ function MaybeWrapKeyboardAvoiding (props: { children: React.ReactNode }): React
 
 function LoadingBeforeStore () {
     const dark = useDark();
-    const bg = backgroundColorStatusBar(dark);
     return (
         <View
             style={{
@@ -177,7 +174,7 @@ function LoadingBeforeStore () {
             }}
         >
             <MaybeWrapKeyboardAvoiding>
-                <StatusBar backgroundColor={bg} barStyle='light-content' />
+                <StatusBar barStyle='light-content' />
                 <Loading includeLogo={true} />
             </MaybeWrapKeyboardAvoiding>
         </View>
