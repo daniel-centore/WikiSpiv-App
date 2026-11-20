@@ -1,4 +1,4 @@
-import React, { Component, ReactNode } from 'react';
+import React, { Component } from 'react';
 import {
     View,
     PanResponder,
@@ -7,6 +7,8 @@ import {
     PanResponderGestureState,
     ScrollView,
     LayoutChangeEvent,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
     OpaqueColorValue
 } from 'react-native';
 import { store, updateZoom } from "../store/store";
@@ -75,12 +77,21 @@ export default class ZoomableView extends Component<IProps> {
         this.gestureHandlers = PanResponder.create({
             onStartShouldSetPanResponder: this._handleStartShouldSetPanResponder,
             onMoveShouldSetPanResponder: this._handleMoveShouldSetPanResponder,
+            // Claim two-finger gestures in the capture phase, before the scroll views
+            // inside us can claim them
+            onStartShouldSetPanResponderCapture: this._handleCaptureTwoFingers,
+            onMoveShouldSetPanResponderCapture: this._handleCaptureTwoFingers,
             onPanResponderStart: this._handlePanResponderStart,
             onPanResponderGrant: this._handlePanResponderStart,
             onPanResponderMove: this._handlePanResponderMove,
             onPanResponderRelease: this._handlePanResponderEnd,
-            onPanResponderTerminationRequest: evt => true,
-            onShouldBlockNativeResponder: evt => false,
+            onPanResponderTerminate: this._handlePanResponderEnd,
+            // Don't let the scroll views take the gesture over in the middle of a pinch
+            onPanResponderTerminationRequest: evt => !this.pinching,
+            // While pinching we drive the scroll position ourselves (to keep the zoom
+            // centered on the fingers), so stop the native scroll views from also
+            // panning. Single-finger scrolling never grants this responder.
+            onShouldBlockNativeResponder: evt => true,
         });
     }
 
@@ -105,10 +116,19 @@ export default class ZoomableView extends Component<IProps> {
             this._setMyState({ scale: store.getState().zoomScale });
         });
         this._setMyState({ scale: store.getState().zoomScale });
+        // The first measurement can happen while the screen is still sliding in,
+        // so measure again once the transition has finished
+        this.measureTimeout = setTimeout(() => this._measureWrapper(), 600);
     }
+
+    measureTimeout: ReturnType<typeof setTimeout> | null = null;
 
     componentWillUnmount() {
         this.mounted = false;
+        if (this.measureTimeout) {
+            clearTimeout(this.measureTimeout);
+            this.measureTimeout = null;
+        }
         if (this.unsubscribe) {
             this.unsubscribe();
             this.unsubscribe = null;
@@ -123,6 +143,13 @@ export default class ZoomableView extends Component<IProps> {
         return false;
     };
 
+    _handleCaptureTwoFingers = (
+        e: GestureResponderEvent,
+        gestureState: PanResponderGestureState,
+    ) => {
+        return (e.nativeEvent.touches?.length ?? 0) >= 2;
+    };
+
     _handleMoveShouldSetPanResponder = (
         e: GestureResponderEvent,
         gestureState: PanResponderGestureState,
@@ -130,18 +157,116 @@ export default class ZoomableView extends Component<IProps> {
         return gestureState.numberActiveTouches === 2;
     };
 
+    // True while a two-finger pinch is in progress
+    pinching = false;
+
+    // Scroll views (outer = vertical, inner = horizontal) and their current offsets
+    outerScrollRef = React.createRef<ScrollView>();
+    innerScrollRef = React.createRef<ScrollView>();
+    scrollX = 0;
+    scrollY = 0;
+
+    // Position of this view in the window, so touch pageX/pageY can be converted
+    // into coordinates relative to the visible area
+    wrapperRef = React.createRef<View>();
+    wrapperX = 0;
+    wrapperY = 0;
+
+    // Point of the (unscaled) content that should stay under the fingers while pinching
+    pinchAnchor = { x: 0, y: 0 };
+
+    // Scroll position to apply once the next render (with the new scale) has committed
+    pendingScroll: { x: number, y: number } | null = null;
+
+    _onOuterScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        this.scrollY = e.nativeEvent.contentOffset.y;
+    }
+
+    _onInnerScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        this.scrollX = e.nativeEvent.contentOffset.x;
+    }
+
+    _onWrapperTouchStart = () => {
+        this._measureWrapper();
+    }
+
+    _measureWrapper() {
+        this.wrapperRef.current?.measureInWindow((x, y) => {
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+                this.wrapperX = x;
+                this.wrapperY = y;
+            }
+        });
+    }
+
+    // Midpoint of the first two touches, relative to the visible area of this view
+    _focalPoint(e: GestureResponderEvent) {
+        const touches = e.nativeEvent.touches;
+        return {
+            x: (touches[0].pageX + touches[1].pageX) / 2 - this.wrapperX,
+            y: (touches[0].pageY + touches[1].pageY) / 2 - this.wrapperY,
+        };
+    }
+
+    componentDidUpdate() {
+        const target = this.pendingScroll;
+        if (target === null) {
+            return;
+        }
+        this.pendingScroll = null;
+        // Applied after the render with the new scale so the content is already
+        // big enough to scroll to the target
+        this.innerScrollRef.current?.scrollTo({ x: target.x, animated: false });
+        this.outerScrollRef.current?.scrollTo({ y: target.y, animated: false });
+        this.scrollX = target.x;
+        this.scrollY = target.y;
+    }
+
+    // Distance between the first two touches of this event, or null if the event
+    // doesn't actually carry two touches.
+    //
+    // gestureState.numberActiveTouches can disagree with nativeEvent.touches for a
+    // given event (e.g. while a finger is lifting or landing). Reading touches[1]
+    // based on numberActiveTouches threw "Cannot read property 'pageX' of undefined",
+    // which is a fatal crash in release builds.
+    static _pinchDistance(e: GestureResponderEvent): number | null {
+        const touches = e.nativeEvent.touches;
+        if (!touches || touches.length < 2 || !touches[0] || !touches[1]) {
+            return null;
+        }
+        const dx = touches[0].pageX - touches[1].pageX;
+        const dy = touches[0].pageY - touches[1].pageY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        return Number.isFinite(distance) && distance > 0 ? distance : null;
+    }
+
+    _beginPinch(distance: number, e: GestureResponderEvent) {
+        this.startDistance = distance;
+        this.lastScale.current = this.myState.scale;
+        this.pinching = true;
+
+        // Remember which point of the content is under the fingers. Content is
+        // anchored at the top-left, so content point c is drawn at c * scale.
+        const scale = this.myState.scale;
+        const focal = this._focalPoint(e);
+        this.pinchAnchor = {
+            x: (this.scrollX + focal.x) / scale,
+            y: (this.scrollY + focal.y) / scale,
+        };
+    }
+
+    _endPinch() {
+        this.pinching = false;
+        this.lastScale.current = this.myState.scale;
+    }
+
     _handlePanResponderStart = (
         e: GestureResponderEvent,
         gestureState: PanResponderGestureState,
     ) => {
-        if (gestureState.numberActiveTouches === 2) {
-            let dx = Math.abs(
-                e.nativeEvent.touches[0].pageX - e.nativeEvent.touches[1].pageX
-            );
-            let dy = Math.abs(
-                e.nativeEvent.touches[0].pageY - e.nativeEvent.touches[1].pageY
-            );
-            this.startDistance = Math.sqrt(dx * dx + dy * dy);
+        const distance = ZoomableView._pinchDistance(e);
+        if (distance !== null) {
+            this._beginPinch(distance, e);
             e.preventDefault();
             e.stopPropagation();
         }
@@ -151,7 +276,7 @@ export default class ZoomableView extends Component<IProps> {
         e: GestureResponderEvent,
         gestureState: PanResponderGestureState,
     ) => {
-        this.lastScale.current = this.myState.scale;
+        this._endPinch();
         store.dispatch({ type: updateZoom.toString(), payload: this.myState.scale })
     };
 
@@ -159,22 +284,47 @@ export default class ZoomableView extends Component<IProps> {
         e: GestureResponderEvent,
         gestureState: PanResponderGestureState,
     ) => {
-        // zoom
-        if (gestureState.numberActiveTouches === 2) {
-            let dx = Math.abs(
-                e.nativeEvent.touches[0].pageX - e.nativeEvent.touches[1].pageX
-            );
-            let dy = Math.abs(
-                e.nativeEvent.touches[0].pageY - e.nativeEvent.touches[1].pageY
-            );
-            let distance = Math.sqrt(dx * dx + dy * dy);
-            let scale = (distance / this.startDistance) * (this.lastScale.current ?? 1);
-            if (scale < this.props.maxScale && scale > this.props.minScale) {
-                this._setMyState({ scale });
+        const distance = ZoomableView._pinchDistance(e);
+        if (distance === null) {
+            // Down to one finger: stop pinching, and restart cleanly if a second
+            // finger comes back
+            if (this.pinching) {
+                this._endPinch();
             }
-            e.preventDefault();
-            e.stopPropagation();
+            return;
         }
+        if (!this.pinching) {
+            // Second finger just landed (or the start event didn't have both touches)
+            this._beginPinch(distance, e);
+        } else {
+            const rawScale = (distance / this.startDistance) * (this.lastScale.current ?? 1);
+            if (Number.isFinite(rawScale)) {
+                // Clamp rather than ignore out-of-range values so the content still
+                // follows the fingers at the zoom limits
+                const scale = Math.min(Math.max(rawScale, this.props.minScale), this.props.maxScale);
+
+                // Scroll so the anchored content point stays under the fingers' midpoint
+                const state = this.myState;
+                const focal = this._focalPoint(e);
+                const contentWidth = Math.max(state.childrenWidth * scale, state.fullWidth);
+                const contentHeight = Math.max(state.childrenHeight * scale, state.fullHeight);
+                const maxX = Math.max(0, contentWidth - state.fullWidth);
+                const maxY = Math.max(0, contentHeight - state.fullHeight);
+                this.pendingScroll = {
+                    x: Math.min(Math.max(this.pinchAnchor.x * scale - focal.x, 0), maxX),
+                    y: Math.min(Math.max(this.pinchAnchor.y * scale - focal.y, 0), maxY),
+                };
+
+                if (scale !== state.scale) {
+                    this._setMyState({ scale });
+                } else {
+                    // No re-render needed, but still follow the fingers
+                    this.componentDidUpdate();
+                }
+            }
+        }
+        e.preventDefault();
+        e.stopPropagation();
     };
 
     _childrenOnLayout = (event: LayoutChangeEvent) => {
@@ -215,6 +365,7 @@ export default class ZoomableView extends Component<IProps> {
     }
 
     _wrapperOnLayout = (event: LayoutChangeEvent) => {
+        this._measureWrapper();
         this._setMyState({
             fullWidth: event.nativeEvent.layout.width,
             fullHeight: event.nativeEvent.layout.height,
@@ -231,13 +382,35 @@ export default class ZoomableView extends Component<IProps> {
         return (
             <View
                 {...this.gestureHandlers.panHandlers}
+                ref={this.wrapperRef}
                 onLayout={this._wrapperOnLayout}
+                // Re-measure whenever a finger lands: the position from onLayout can be
+                // stale (e.g. measured mid-way through the screen's slide-in animation)
+                onTouchStart={this._onWrapperTouchStart}
                 style={{
                     backgroundColor: this.props.backgroundColor,
                     flex: 1,
                 }}
             >
-                <this.BidirectionalScrollview>
+                {/*
+                  TODO: Come up with something better than nested scroll views, might need
+                        native code. Panning only works horizontally or vertically, not
+                        diagonally, with this, which feels kind of crappy.
+                */}
+                <ScrollView
+                    ref={this.outerScrollRef}
+                    directionalLockEnabled
+                    onScroll={this._onOuterScroll}
+                    scrollEventThrottle={16}
+                >
+                <ScrollView
+                    ref={this.innerScrollRef}
+                    horizontal
+                    nestedScrollEnabled
+                    directionalLockEnabled
+                    onScroll={this._onInnerScroll}
+                    scrollEventThrottle={16}
+                >
                     <View
                         style={{
                             height: innerHeight,
@@ -277,21 +450,9 @@ export default class ZoomableView extends Component<IProps> {
                             </View>
                         </View>
                     </View>
-                </this.BidirectionalScrollview>
-            </View>
-        );
-    }
-
-    BidirectionalScrollview(props: { children: ReactNode }) {
-        // TODO: Come up with something better than this, might need native code. Panning
-        //       only works horizontally or vertically, not diagonally, with this, which
-        //       feels kind of crappy. Good enough for MVP though.
-        return (
-            <ScrollView directionalLockEnabled>
-                <ScrollView horizontal nestedScrollEnabled directionalLockEnabled>
-                    {props.children}
                 </ScrollView>
-            </ScrollView>
+                </ScrollView>
+            </View>
         );
     }
 
