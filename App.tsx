@@ -56,7 +56,7 @@ function RootContentSwitcher () {
                         backgroundColor: backgroundColorAppBar(dark),
                     },
                     cardStyleInterpolator: StackNavAnimationStyle,
-                    headerBackTitleVisible: false,
+                    headerBackButtonDisplayMode: 'minimal',
                 }}
             >
                 <Stack.Screen

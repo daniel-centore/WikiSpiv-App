@@ -31,7 +31,7 @@ export default function CategoriesNavigation() {
                 backgroundColor: backgroundColorAppBar(dark),
             },
             cardStyleInterpolator: StackNavAnimationStyle,
-            headerBackTitleVisible: false,
+            headerBackButtonDisplayMode: 'minimal',
         }}
         >
             <Stack.Screen
