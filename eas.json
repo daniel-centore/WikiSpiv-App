@@ -17,6 +17,11 @@
       "ios": {
         "appleId": "daniel.centore@gmail.com",
         "ascAppId": "1598708309"
+      },
+      "android": {
+        "serviceAccountKeyPath": "../Creds/wikispiv-516923-59f79e1e8ebe.json",
+        "track": "production",
+        "releaseStatus": "completed"
       }
     }
   }
